@@ -1,0 +1,15 @@
+# Core conversion
+markitdown
+pytesseract
+Pillow
+pdf2image
+
+# Video
+opencv-python
+faster-whisper
+
+# Web UI
+flask
+
+# Optional: only needed if you use --describe-images / the "Describe images" checkbox
+anthropic

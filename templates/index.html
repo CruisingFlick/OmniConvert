@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OmniConvert — Files to Markdown</title>
+<style>
+  :root {
+    --bg: #0f1115;
+    --panel: #171a21;
+    --border: #262b35;
+    --text: #e7e9ee;
+    --muted: #8b919e;
+    --accent: #d9a441;
+    --accent-dim: #8a6a2a;
+    --mono: "JetBrains Mono", "SFMono-Regular", Consolas, Menlo, monospace;
+    --sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 48px 20px;
+  }
+  .wrap { width: 100%; max-width: 760px; }
+  .eyebrow {
+    font-family: var(--mono);
+    font-size: 12px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 8px;
+  }
+  h1 {
+    font-size: 28px;
+    margin: 0 0 6px 0;
+    font-weight: 650;
+    letter-spacing: -0.01em;
+  }
+  .sub {
+    color: var(--muted);
+    font-size: 14px;
+    margin-bottom: 32px;
+    line-height: 1.5;
+  }
+  .dropzone {
+    border: 1.5px dashed var(--border);
+    border-radius: 10px;
+    background: var(--panel);
+    padding: 48px 24px;
+    text-align: center;
+    cursor: pointer;
+    transition: border-color 0.15s ease, background 0.15s ease;
+  }
+  .dropzone.drag {
+    border-color: var(--accent);
+    background: #1c1a13;
+  }
+  .dropzone .icon {
+    font-family: var(--mono);
+    font-size: 28px;
+    color: var(--accent);
+    margin-bottom: 12px;
+  }
+  .dropzone .label { font-size: 15px; font-weight: 550; margin-bottom: 4px; }
+  .dropzone .hint { font-size: 12.5px; color: var(--muted); }
+  input[type="file"] { display: none; }
+
+  .options {
+    display: flex;
+    gap: 18px;
+    align-items: center;
+    margin-top: 18px;
+    flex-wrap: wrap;
+    font-size: 13px;
+    color: var(--muted);
+  }
+  .options label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+  select {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 4px 8px;
+    border-radius: 6px;
+    font-family: var(--mono);
+    font-size: 12.5px;
+  }
+
+  .status {
+    margin-top: 20px;
+    font-family: var(--mono);
+    font-size: 13px;
+    color: var(--accent);
+    min-height: 18px;
+  }
+
+  .result {
+    display: none;
+    margin-top: 24px;
+  }
+  .result.show { display: block; }
+  .result-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 8px;
+  }
+  .result-head .filename {
+    font-family: var(--mono);
+    font-size: 12.5px;
+    color: var(--muted);
+  }
+  button.copy {
+    background: var(--accent);
+    color: #1a1305;
+    border: none;
+    padding: 7px 14px;
+    border-radius: 6px;
+    font-family: var(--mono);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    letter-spacing: 0.02em;
+  }
+  button.copy:active { transform: translateY(1px); }
+  button.copy.copied { background: #6fae6f; }
+
+  textarea {
+    width: 100%;
+    min-height: 360px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 12.5px;
+    line-height: 1.55;
+    padding: 16px;
+    resize: vertical;
+  }
+  .error {
+    margin-top: 16px;
+    color: #e08a8a;
+    font-family: var(--mono);
+    font-size: 13px;
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="eyebrow">Local · No upload to the cloud</div>
+  <h1>OmniConvert</h1>
+  <div class="sub">Drop in a PDF, image, or video. Get back clean Markdown you can paste straight into a chat — no file-conversion tokens spent.</div>
+
+  <div class="dropzone" id="dropzone">
+    <div class="icon">↓</div>
+    <div class="label">Drop a file here, or click to browse</div>
+    <div class="hint">PDF · DOCX · PPTX · JPG · PNG · MP4 · MOV — processed entirely on this machine</div>
+    <input type="file" id="fileInput">
+  </div>
+
+  <div class="options">
+    <label><input type="checkbox" id="describeImages"> Describe images with Claude (uses your API key)</label>
+    <label>Whisper model:
+      <select id="whisperModel">
+        <option value="tiny">tiny (fastest)</option>
+        <option value="base" selected>base</option>
+        <option value="small">small</option>
+        <option value="medium">medium (slow, accurate)</option>
+      </select>
+    </label>
+  </div>
+
+  <div class="status" id="status"></div>
+  <div class="error" id="error"></div>
+
+  <div class="result" id="result">
+    <div class="result-head">
+      <div class="filename" id="filename"></div>
+      <button class="copy" id="copyBtn">Copy markdown</button>
+    </div>
+    <textarea id="output" readonly></textarea>
+  </div>
+</div>
+
+<script>
+const dropzone = document.getElementById('dropzone');
+const fileInput = document.getElementById('fileInput');
+const statusEl = document.getElementById('status');
+const errorEl = document.getElementById('error');
+const resultEl = document.getElementById('result');
+const outputEl = document.getElementById('output');
+const filenameEl = document.getElementById('filename');
+const copyBtn = document.getElementById('copyBtn');
+const describeImages = document.getElementById('describeImages');
+const whisperModel = document.getElementById('whisperModel');
+
+dropzone.addEventListener('click', () => fileInput.click());
+
+['dragenter', 'dragover'].forEach(evt =>
+  dropzone.addEventListener(evt, e => { e.preventDefault(); dropzone.classList.add('drag'); })
+);
+['dragleave', 'drop'].forEach(evt =>
+  dropzone.addEventListener(evt, e => { e.preventDefault(); dropzone.classList.remove('drag'); })
+);
+dropzone.addEventListener('drop', e => {
+  const file = e.dataTransfer.files[0];
+  if (file) handleFile(file);
+});
+fileInput.addEventListener('change', () => {
+  if (fileInput.files[0]) handleFile(fileInput.files[0]);
+});
+
+async function handleFile(file) {
+  errorEl.textContent = '';
+  resultEl.classList.remove('show');
+  statusEl.textContent = `Converting ${file.name} ...`;
+
+  const formData = new FormData();
+  formData.append('file', file);
+  formData.append('describe_images', describeImages.checked ? 'true' : 'false');
+  formData.append('whisper_model', whisperModel.value);
+
+  try {
+    const res = await fetch('/convert', { method: 'POST', body: formData });
+    const data = await res.json();
+    if (!res.ok) {
+      throw new Error(data.error || 'Conversion failed');
+    }
+    statusEl.textContent = `Done: ${file.name}`;
+    filenameEl.textContent = data.filename;
+    outputEl.value = data.markdown;
+    resultEl.classList.add('show');
+  } catch (err) {
+    statusEl.textContent = '';
+    errorEl.textContent = `Error: ${err.message}`;
+  }
+}
+
+copyBtn.addEventListener('click', () => {
+  outputEl.select();
+  navigator.clipboard.writeText(outputEl.value).then(() => {
+    copyBtn.textContent = 'Copied ✓';
+    copyBtn.classList.add('copied');
+    setTimeout(() => {
+      copyBtn.textContent = 'Copy markdown';
+      copyBtn.classList.remove('copied');
+    }, 1500);
+  });
+});
+</script>
+</body>
+</html>
